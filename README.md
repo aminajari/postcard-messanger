@@ -85,6 +85,28 @@ Other notes:
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## راهنمای رفع خطای نصب
+
+**خطای `403 Forbidden` یا دانلود نشدن ایمیج‌ها**
+
+```bash
+sudo bash scripts/set-docker-mirror.sh
+sudo bash install.sh
+```
+
+این اسکریپت از `daemon.json` بکاپ می‌گیرد، mirror را تنظیم می‌کند و Docker را restart می‌کند. mirrorها سرویس شخص ثالث‌اند؛ برای استفاده از آدرس دیگر:
+
+```bash
+sudo DOCKER_MIRRORS="https://mirror.example.com" bash scripts/set-docker-mirror.sh
+```
+
+**هشدار `unable to resolve host`**
+
+```bash
+echo "127.0.1.1 $(hostname)" | sudo tee -a /etc/hosts
+```
+
 **گواهی HTTPS صادر نمی‌شود:** رکورد DNS هر دو زیردامنه باید به IP سرور اشاره کند و پورت‌های 80 و 443 باز باشند. لاگ: `sudo bash /opt/postcard/scripts/status.sh`
 
 **صفحه‌ی سفید روی گوشی:** نسخه‌ی وب FluffyChat ممکن است به `gstatic.com` نیاز داشته باشد. اگر در شبکه‌ی شما در دسترس نیست، از اپ FluffyChat استفاده کنید.
