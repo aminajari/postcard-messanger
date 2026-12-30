@@ -1,36 +1,100 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-[[ $EUID -eq 0 ]] || { echo "Run: sudo bash install.sh" >&2; exit 1; }
-command -v docker >/dev/null || { echo "Docker Engine is required; see README.md." >&2; exit 1; }
-docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 plugin is required." >&2; exit 1; }
-command -v python3 >/dev/null || { apt-get update && apt-get install -y python3 python3-yaml; }
-python3 -c 'import yaml' >/dev/null 2>&1 || { apt-get update && apt-get install -y python3-yaml; }
-command -v openssl >/dev/null || { apt-get update && apt-get install -y openssl; }
+
+# Postcard Messenger installer: one independent Matrix homeserver per installation.
+[[ ${EUID} -eq 0 ]] || { echo "Run with sudo: sudo bash install.sh" >&2; exit 1; }
+
+BASE="${POSTCARD_BASE_DIR:-/opt/postcard}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-BASE=/opt/postcard
+
+for cmd in docker openssl python3; do
+  command -v "$cmd" >/dev/null 2>&1 || {
+    echo "Missing dependency: $cmd" >&2
+    if [[ -r /etc/os-release ]] && . /etc/os-release && [[ ${ID:-} == ubuntu || ${ID_LIKE:-} == *debian* ]]; then
+      apt-get update
+      apt-get install -y docker.io docker-compose-v2 openssl python3 python3-yaml
+    else
+      echo "Install Docker Engine, Docker Compose v2, OpenSSL and Python 3, then rerun." >&2
+      exit 1
+    fi
+    break
+  }
+done
+command -v docker >/dev/null 2>&1 || { echo "Docker is still unavailable." >&2; exit 1; }
+docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 plugin is required." >&2; exit 1; }
+command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required." >&2; exit 1; }
+python3 -c 'import yaml' >/dev/null 2>&1 || {
+  apt-get update && apt-get install -y python3-yaml
+}
+command -v openssl >/dev/null 2>&1 || { apt-get update && apt-get install -y openssl; }
+
+valid_host() {
+  local h="$1"
+  [[ ${#h} -le 253 && "$h" =~ ^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$ ]]
+}
+
+printf '\n=== Postcard Messenger setup ===\n'
+printf 'Each installation creates its own homeserver, users and database.\n\n'
+read -rp 'Your main domain / Matrix ID domain (e.g. example.com): ' SERVER_NAME
+read -rp "Matrix API hostname (e.g. matrix.${SERVER_NAME}): " MATRIX_HOST
+read -rp "Web app hostname (e.g. chat.${SERVER_NAME}): " CHAT_HOST
+
+for pair in "Matrix server name:$SERVER_NAME" "Matrix hostname:$MATRIX_HOST" "Web hostname:$CHAT_HOST"; do
+  label=${pair%%:*}; value=${pair#*:}
+  valid_host "$value" || { echo "Invalid $label: $value" >&2; exit 1; }
+done
+[[ "$MATRIX_HOST" != "$CHAT_HOST" ]] || { echo "Matrix and Web hostnames must be different." >&2; exit 1; }
+
+read -rp 'Allow open username/password registration without email or phone? [Y/n]: ' OPEN_REG
+case "${OPEN_REG,,}" in
+  ''|y|yes) OPEN_REG=true ;;
+  n|no) OPEN_REG=false ;;
+  *) echo 'Please answer y or n.' >&2; exit 1 ;;
+esac
+
+if [[ -e "$BASE/synapse/homeserver.yaml" ]]; then
+  echo "Existing Synapse configuration found at $BASE."
+  echo "This installer will preserve its server_name and signing key, but it does not migrate an existing SQLite database to PostgreSQL."
+  python3 - "$BASE/synapse/homeserver.yaml" "$SERVER_NAME" <<'PY'
+import sys, yaml
+cfg=yaml.safe_load(open(sys.argv[1]))
+if cfg.get('server_name') != sys.argv[2]:
+    raise SystemExit('Refusing to change an existing Matrix server_name. Use the original value or perform a documented migration.')
+PY
+  if [[ ! -d "$BASE/postgres" ]] || [[ -z "$(ls -A "$BASE/postgres" 2>/dev/null || true)" ]]; then
+    echo "Existing data detected but PostgreSQL data directory is empty. Stop here and migrate/restore the database first." >&2
+    exit 1
+  fi
+fi
+
 mkdir -p "$BASE"/{synapse,postgres,element,backups,caddy,scripts}
 chmod 700 "$BASE" "$BASE/backups"
-read -rp "Matrix server name [naajvaa.ir]: " SERVER_NAME; SERVER_NAME=${SERVER_NAME:-naajvaa.ir}
-read -rp "Matrix API hostname [matrix.naajvaa.ir]: " MATRIX_HOST; MATRIX_HOST=${MATRIX_HOST:-matrix.naajvaa.ir}
-read -rp "Web client hostname [chat.naajvaa.ir]: " CHAT_HOST; CHAT_HOST=${CHAT_HOST:-chat.naajvaa.ir}
-read -rp "Allow public username/password registration without email/phone? [Y/n]: " OPEN_REG; OPEN_REG=${OPEN_REG:-Y}
-case "$OPEN_REG" in y|Y|yes|YES) OPEN_REG=true;; n|N|no|NO) OPEN_REG=false;; *) echo "Please answer Y or n." >&2; exit 1;; esac
-# Preserve the existing DB password on re-runs.
+
+# Create DB credentials once and keep them stable across reruns.
 if [[ -f "$BASE/.env" ]]; then
   DB_PASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' "$BASE/.env" | head -n1)"
-  [[ -n "$DB_PASSWORD" ]] || { echo "Existing .env has no DB password; refusing to overwrite." >&2; exit 1; }
+  [[ -n "$DB_PASSWORD" ]] || { echo "Existing .env has no POSTGRES_PASSWORD; refusing to overwrite." >&2; exit 1; }
 else
-  DB_PASSWORD="$(openssl rand -hex 32)"; umask 077
+  DB_PASSWORD="$(openssl rand -hex 32)"
+  umask 077
   printf 'POSTGRES_USER=synapse\nPOSTGRES_PASSWORD=%s\nPOSTGRES_DB=synapse\n' "$DB_PASSWORD" > "$BASE/.env"
 fi
 chmod 600 "$BASE/.env"
+
+# Generate Synapse identity only on first installation.
 if [[ ! -f "$BASE/synapse/homeserver.yaml" ]]; then
-  docker run --rm -v "$BASE/synapse:/data" -e SYNAPSE_SERVER_NAME="$SERVER_NAME" -e SYNAPSE_REPORT_STATS=no matrixdotorg/synapse:latest generate
+  docker run --rm \
+    -v "$BASE/synapse:/data" \
+    -e SYNAPSE_SERVER_NAME="$SERVER_NAME" \
+    -e SYNAPSE_REPORT_STATS=no \
+    matrixdotorg/synapse:latest generate
 fi
+
 export SERVER_NAME MATRIX_HOST CHAT_HOST OPEN_REG DB_PASSWORD BASE
 python3 - <<'PY'
 import os, pathlib, yaml
-p=pathlib.Path(os.environ['BASE'])/'synapse/homeserver.yaml'
+base=pathlib.Path(os.environ['BASE'])
+p=base/'synapse/homeserver.yaml'
 c=yaml.safe_load(p.read_text())
 if c.get('server_name') != os.environ['SERVER_NAME']:
     raise SystemExit('Existing Synapse server_name differs; refusing identity change.')
@@ -42,10 +106,35 @@ c['registrations_require_3pid']=[]
 c['disable_msisdn_registration']=True
 c['enable_3pid_lookup']=False
 c['allow_guest_access']=False
-c['listeners']=[{'port':8008,'bind_addresses':['0.0.0.0'],'tls':False,'type':'http','x_forwarded':True,'resources':[{'names':['client'],'compress':False}]}]
-c['database']={'name':'psycopg2','args':{'user':'synapse','password':os.environ['DB_PASSWORD'],'database':'synapse','host':'db','port':5432,'cp_min':1,'cp_max':5}}
+# Only the Matrix client API is exposed; federation is intentionally not configured.
+c['listeners']=[{
+  'port':8008,
+  'bind_addresses':['0.0.0.0'],
+  'tls':False,
+  'type':'http',
+  'x_forwarded':True,
+  'resources':[{'names':['client'],'compress':False}]
+}]
+c['database']={'name':'psycopg2','args':{
+  'user':'synapse','password':os.environ['DB_PASSWORD'],'database':'synapse',
+  'host':'db','port':5432,'cp_min':1,'cp_max':5
+}}
 p.write_text(yaml.safe_dump(c,sort_keys=False))
+
+client={
+  'brand':'Postcard',
+  'default_server_config':{'m.homeserver':{
+    'base_url':'https://'+os.environ['MATRIX_HOST'],
+    'server_name':os.environ['SERVER_NAME']
+  }},
+  'disable_custom_urls':True,
+  'disable_guests':True,
+  'default_theme':'dark',
+  'disable_3pid_login':True
+}
+(base/'element/config.json').write_text(__import__('json').dumps(client,ensure_ascii=False,indent=2)+'\n')
 PY
+
 cat > "$BASE/docker-compose.yml" <<'EOF_COMPOSE'
 services:
   db:
@@ -94,12 +183,7 @@ volumes:
   caddy_data:
   caddy_config:
 EOF_COMPOSE
-python3 - <<'PY'
-import json, os, pathlib
-p=pathlib.Path('/opt/postcard/element/config.json')
-data={'brand':'Postcard','default_server_config':{'m.homeserver':{'base_url':'https://'+os.environ['MATRIX_HOST'],'server_name':os.environ['SERVER_NAME']}},'disable_custom_urls':True,'disable_guests':True,'default_theme':'dark','disable_3pid_login':True}
-p.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
-PY
+
 cat > "$BASE/caddy/Caddyfile" <<EOF_CADDY
 ${MATRIX_HOST} {
   @admin path /_synapse/admin /_synapse/admin/*
@@ -112,17 +196,22 @@ ${CHAT_HOST} {
   reverse_proxy element:80
 }
 EOF_CADDY
+
 install -m 0755 "$SCRIPT_DIR"/scripts/*.sh "$BASE/scripts/"
 cd "$BASE"
 docker compose config >/dev/null
 docker compose up -d
+
 cat <<EOF_DONE
-Postcard services started.
-Web client: https://${CHAT_HOST}
-Matrix API: https://${MATRIX_HOST}
-Matrix IDs: @username:${SERVER_NAME}
-Public registration: ${OPEN_REG}
-Admin creation: sudo bash ${BASE}/scripts/create-admin.sh
-Status: sudo bash ${BASE}/scripts/status.sh
-Ensure both DNS records point here and TCP 80/443 are reachable.
+
+Postcard is starting.
+Web app:       https://${CHAT_HOST}
+Matrix API:    https://${MATRIX_HOST}
+Matrix IDs:    @username:${SERVER_NAME}
+Registration:  ${OPEN_REG}
+Admin account: sudo bash ${BASE}/scripts/create-admin.sh
+Status:        sudo bash ${BASE}/scripts/status.sh
+Backup:        sudo bash ${BASE}/scripts/backup.sh
+
+Before using it, point BOTH DNS hostnames to this VPS and allow inbound TCP 80/443.
 EOF_DONE
