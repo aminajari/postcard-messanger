@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-cd /opt/postcard
+cd "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.."
 STAMP=$(date +%Y%m%d-%H%M%S)
 DEST="/opt/postcard/backups/$STAMP"
 mkdir -p "$DEST"; chmod 700 "$DEST"
