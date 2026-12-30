@@ -155,6 +155,12 @@ element_config=base/'element/config.json'
 element_config.write_text(__import__('json').dumps(client,ensure_ascii=False,indent=2)+'\n')
 # Element runs as an unprivileged user, so it must be able to read this public file.
 element_config.chmod(0o644)
+# Phones get FluffyChat, because Element Web is not designed for mobile browsers.
+mobile={'applicationName':'Postcard','defaultHomeserver':os.environ['MATRIX_HOST'],
+  'presetHomeserver':os.environ['MATRIX_HOST'],'colorSchemeSeedInt':0xFF8774E1}
+mobile_config=base/'element/mobile-config.json'
+mobile_config.write_text(__import__('json').dumps(mobile,indent=2)+'\n')
+mobile_config.chmod(0o644)
 PY
 
 cat > "$BASE/docker-compose.yml" <<'EOF_COMPOSE'
@@ -190,6 +196,12 @@ services:
     volumes:
       - ./element/config.json:/app/config.json:ro
       - ./element/branding:/app/branding:ro
+  fluffychat:
+    image: ghcr.io/krille-chan/fluffychat:latest
+    restart: unless-stopped
+    volumes:
+      - ./element/mobile-config.json:/usr/share/nginx/html/config.json:ro
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -216,7 +228,13 @@ ${MATRIX_HOST} {
 }
 ${CHAT_HOST} {
   encode zstd gzip
-  reverse_proxy element:80
+  @mobile header_regexp User-Agent "(?i)(android|iphone|ipad|ipod)"
+  handle @mobile {
+    reverse_proxy fluffychat:80
+  }
+  handle {
+    reverse_proxy element:80
+  }
 }
 EOF_CADDY
 

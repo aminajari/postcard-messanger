@@ -85,3 +85,6 @@ Other notes:
 ## License
 
 MIT. See [LICENSE](LICENSE).
+**گواهی HTTPS صادر نمی‌شود:** رکورد DNS هر دو زیردامنه باید به IP سرور اشاره کند و پورت‌های 80 و 443 باز باشند. لاگ: `sudo bash /opt/postcard/scripts/status.sh`
+
+**صفحه‌ی سفید روی گوشی:** نسخه‌ی وب FluffyChat ممکن است به `gstatic.com` نیاز داشته باشد. اگر در شبکه‌ی شما در دسترس نیست، از اپ FluffyChat استفاده کنید.
