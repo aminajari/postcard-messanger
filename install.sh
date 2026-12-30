@@ -136,7 +136,19 @@ client={
   }},
   'disable_custom_urls':True,
   'disable_guests':True,
-  'default_theme':'dark',
+  'default_theme':'custom-Postcard Dark',
+  'branding':{
+    'auth_header_logo_url':'https://'+os.environ['CHAT_HOST']+'/branding/logo.svg',
+    'welcome_background_url':'https://'+os.environ['CHAT_HOST']+'/branding/background.svg',
+    'logo_link_url':'https://'+os.environ['CHAT_HOST'],
+    'auth_footer_links':[]
+  },
+  'setting_defaults':{'layout':'bubble','custom_themes':[
+    {'name':'Postcard Dark','is_dark':True,
+     'colors':{'accent-color':'#8774E1','primary-color':'#8774E1','warning-color':'#E53935','sidebar-color':'#0F0F0F','roomlist-background-color':'#212121','roomlist-text-color':'#FFFFFF','roomlist-text-secondary-color':'#AAAAAA','roomlist-highlights-color':'#2C2C2C','roomlist-separator-color':'#303030','timeline-background-color':'#0F0F0F','timeline-text-color':'#FFFFFF','timeline-text-secondary-color':'#AAAAAA','timeline-highlights-color':'#2C2C2C'}},
+    {'name':'Postcard Light','is_dark':False,
+     'colors':{'accent-color':'#3390EC','primary-color':'#3390EC','warning-color':'#E53935','sidebar-color':'#F4F4F5','roomlist-background-color':'#FFFFFF','roomlist-text-color':'#000000','roomlist-text-secondary-color':'#707579','roomlist-highlights-color':'#F4F4F5','roomlist-separator-color':'#DADCE0','timeline-background-color':'#F4F4F5','timeline-text-color':'#000000','timeline-text-secondary-color':'#707579','timeline-highlights-color':'#F4F4F5'}}
+  ]},
   'disable_3pid_login':True
 }
 element_config=base/'element/config.json'
@@ -177,6 +189,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./element/config.json:/app/config.json:ro
+      - ./element/branding:/app/branding:ro
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -207,6 +220,9 @@ ${CHAT_HOST} {
 }
 EOF_CADDY
 
+# Public images served by Element; its unprivileged user must be able to read them.
+install -d -m 0755 "$BASE/element/branding"
+install -m 0644 "$SCRIPT_DIR"/branding/*.svg "$BASE/element/branding/"
 install -m 0755 "$SCRIPT_DIR"/scripts/*.sh "$BASE/scripts/"
 cd "$BASE"
 docker compose config >/dev/null

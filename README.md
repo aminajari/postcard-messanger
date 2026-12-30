@@ -49,6 +49,10 @@ The installer prompts for all domain values. It writes runtime files to `/opt/po
 
 The Matrix `server_name` is a permanent identity. For example, choosing `example.com` creates IDs like `@alice:example.com`, even though the web app is hosted at `chat.example.com`. Do not change it after users have registered; changing it requires a proper migration.
 
+## Customisation
+
+The login logo and background are `branding/logo.svg` and `branding/background.svg`. The colors are the two `custom_themes` in `install.sh`. After editing, run `sudo bash install.sh` again.
+
 ## Create an administrator
 
 ```bash

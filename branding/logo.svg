@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<path d="M8 8l8 0a5 5 0 0 0 10 0l4 0a5 5 0 0 0 10 0l4 0a5 5 0 0 0 10 0l4 0a5 5 0 0 0 10 0l4 0a5 5 0 0 0 10 0l4 0a5 5 0 0 0 10 0l4 0a5 5 0 0 0 10 0l10 0l0 8a5 5 0 0 0 0 10l0 4a5 5 0 0 0 0 10l0 4a5 5 0 0 0 0 10l0 4a5 5 0 0 0 0 10l0 4a5 5 0 0 0 0 10l0 4a5 5 0 0 0 0 10l0 4a5 5 0 0 0 0 10l0 10l-8 0a5 5 0 0 0 -10 0l-4 0a5 5 0 0 0 -10 0l-4 0a5 5 0 0 0 -10 0l-4 0a5 5 0 0 0 -10 0l-4 0a5 5 0 0 0 -10 0l-4 0a5 5 0 0 0 -10 0l-4 0a5 5 0 0 0 -10 0l-10 0l0 -8a5 5 0 0 0 0 -10l0 -4a5 5 0 0 0 0 -10l0 -4a5 5 0 0 0 0 -10l0 -4a5 5 0 0 0 0 -10l0 -4a5 5 0 0 0 0 -10l0 -4a5 5 0 0 0 0 -10l0 -4a5 5 0 0 0 0 -10l0 -10Z" fill="#F7F9FC"/>
+<rect x="22" y="22" width="84" height="84" fill="#8774E1"/>
+<path d="M32 44h64v42H32z" fill="#F7F9FC"/>
+<path d="M32 44l32 24 32-24" fill="none" stroke="#766AC8" stroke-width="6" stroke-linejoin="round"/>
+</svg>
