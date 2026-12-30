@@ -1,3 +1,5 @@
 # Security Policy
 
-Do not report exploitable vulnerabilities in public issues. Contact the repository maintainer privately with reproduction steps, affected versions and impact. Never include passwords, tokens, private keys or personal data.
+Please do not publish vulnerabilities as public issues. Contact the repository maintainer privately through GitHub's security advisory feature.
+
+This project is a deployment starter and has not undergone an independent security audit. Keep Docker images updated, protect `/opt/postcard`, restrict SSH access, back up data off-host, and avoid unverified open registration on public instances unless you have abuse controls.
