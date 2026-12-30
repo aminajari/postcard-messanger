@@ -2,7 +2,7 @@
 
 A self-hosted web messenger starter built on Matrix Synapse, PostgreSQL, Element Web and Caddy.
 
-**Any domain, any VPS:** each person deploys their own independent Postcard instance. No instance depends on `naajvaa.ir`, the original author's server, or another installer's database.
+**Any domain, any VPS:** each person deploys their own independent Postcard instance. the original author's server, or another installer's database.
 
 > **UI status:** this release applies Postcard branding and a dark theme to the standard Element Web client. The previously approved visual mockup is a design reference, not a pixel-perfect custom frontend. A bespoke React frontend is a separate future milestone.
 
