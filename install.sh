@@ -7,26 +7,31 @@ set -Eeuo pipefail
 BASE="${POSTCARD_BASE_DIR:-/opt/postcard}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-for cmd in docker openssl python3; do
-  command -v "$cmd" >/dev/null 2>&1 || {
-    echo "Missing dependency: $cmd" >&2
-    if [[ -r /etc/os-release ]] && . /etc/os-release && [[ ${ID:-} == ubuntu || ${ID_LIKE:-} == *debian* ]]; then
-      apt-get update
-      apt-get install -y docker.io docker-compose-v2 openssl python3 python3-yaml
-    else
-      echo "Install Docker Engine, Docker Compose v2, OpenSSL and Python 3, then rerun." >&2
-      exit 1
-    fi
-    break
-  }
-done
-command -v docker >/dev/null 2>&1 || { echo "Docker is still unavailable." >&2; exit 1; }
-docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 plugin is required." >&2; exit 1; }
-command -v python3 >/dev/null 2>&1 || { echo "Python 3 is required." >&2; exit 1; }
-python3 -c 'import yaml' >/dev/null 2>&1 || {
-  apt-get update && apt-get install -y python3-yaml
+os_id() {
+  # shellcheck disable=SC1091
+  (. /etc/os-release 2>/dev/null && printf '%s' "${ID:-}") || true
 }
-command -v openssl >/dev/null 2>&1 || { apt-get update && apt-get install -y openssl; }
+
+missing=()
+command -v openssl >/dev/null 2>&1 || missing+=(openssl)
+command -v python3 >/dev/null 2>&1 || missing+=(python3)
+python3 -c 'import yaml' >/dev/null 2>&1 || missing+=(python3-yaml)
+if ! docker compose version >/dev/null 2>&1; then
+  # docker-compose-v2 is an Ubuntu package; elsewhere use Docker's own repository.
+  if [[ $(os_id) == ubuntu ]] && { ! command -v docker >/dev/null 2>&1 || dpkg -s docker.io >/dev/null 2>&1; }; then
+    missing+=(docker.io docker-compose-v2)
+  else
+    echo "Install Docker Engine with the Compose v2 plugin (https://docs.docker.com/engine/install/), then rerun." >&2
+    exit 1
+  fi
+fi
+if ((${#missing[@]})); then
+  command -v apt-get >/dev/null 2>&1 || { echo "Missing packages: ${missing[*]}. Install them and rerun." >&2; exit 1; }
+  apt-get update
+  apt-get install -y "${missing[@]}"
+fi
+docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 plugin is required." >&2; exit 1; }
+docker info >/dev/null 2>&1 || { echo "Docker daemon is not running (try: systemctl enable --now docker)." >&2; exit 1; }
 
 valid_host() {
   local h="$1"
@@ -45,10 +50,10 @@ for pair in "Matrix server name:$SERVER_NAME" "Matrix hostname:$MATRIX_HOST" "We
 done
 [[ "$MATRIX_HOST" != "$CHAT_HOST" ]] || { echo "Matrix and Web hostnames must be different." >&2; exit 1; }
 
-read -rp 'Allow open username/password registration without email or phone? [Y/n]: ' OPEN_REG
+read -rp 'Allow open username/password registration without email or phone? [y/N]: ' OPEN_REG
 case "${OPEN_REG,,}" in
-  ''|y|yes) OPEN_REG=true ;;
-  n|no) OPEN_REG=false ;;
+  y|yes) OPEN_REG=true ;;
+  ''|n|no) OPEN_REG=false ;;
   *) echo 'Please answer y or n.' >&2; exit 1 ;;
 esac
 
@@ -61,7 +66,8 @@ cfg=yaml.safe_load(open(sys.argv[1]))
 if cfg.get('server_name') != sys.argv[2]:
     raise SystemExit('Refusing to change an existing Matrix server_name. Use the original value or perform a documented migration.')
 PY
-  if [[ ! -d "$BASE/postgres" ]] || [[ -z "$(ls -A "$BASE/postgres" 2>/dev/null || true)" ]]; then
+  # An interrupted first install has a config but no data, and must stay rerunnable.
+  if [[ ! -f "$BASE/postgres/PG_VERSION" ]] && [[ -f "$BASE/synapse/homeserver.db" || -f "$BASE/.installed" ]]; then
     echo "Existing data detected but PostgreSQL data directory is empty. Stop here and migrate/restore the database first." >&2
     exit 1
   fi
@@ -106,6 +112,7 @@ c['registrations_require_3pid']=[]
 c['disable_msisdn_registration']=True
 c['enable_3pid_lookup']=False
 c['allow_guest_access']=False
+c['federation_domain_whitelist']=[]
 # Only the Matrix client API is exposed; federation is intentionally not configured.
 c['listeners']=[{
   'port':8008,
@@ -132,7 +139,10 @@ client={
   'default_theme':'dark',
   'disable_3pid_login':True
 }
-(base/'element/config.json').write_text(__import__('json').dumps(client,ensure_ascii=False,indent=2)+'\n')
+element_config=base/'element/config.json'
+element_config.write_text(__import__('json').dumps(client,ensure_ascii=False,indent=2)+'\n')
+# Element runs as an unprivileged user, so it must be able to read this public file.
+element_config.chmod(0o644)
 PY
 
 cat > "$BASE/docker-compose.yml" <<'EOF_COMPOSE'
@@ -200,7 +210,9 @@ EOF_CADDY
 install -m 0755 "$SCRIPT_DIR"/scripts/*.sh "$BASE/scripts/"
 cd "$BASE"
 docker compose config >/dev/null
-docker compose up -d
+# Recreate so that changes to mounted config files take effect on reruns.
+docker compose up -d --force-recreate
+touch "$BASE/.installed"
 
 cat <<EOF_DONE
 
