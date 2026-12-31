@@ -53,6 +53,12 @@ The Matrix `server_name` is a permanent identity. For example, choosing `example
 
 Set `BRAND_NAME` and `BRAND_COLOR` in `branding/brand.env`, replace `branding/logo.png` (square, 512×512), then run `sudo bash install.sh` again.
 
+## Create an administrator
+
+```bash
+sudo bash /opt/postcard/scripts/create-admin.sh
+```
+
 ## Registration and security
 
 Open registration without verification is optional and is disabled by default in the installer. If enabled, anyone can create an account using a username and password without email or phone. Synapse explicitly warns that unverified public registration can enable spam and abuse; use rate limits, CAPTCHA or registration tokens for public-facing deployments where appropriate. See the [Synapse registration configuration](https://element-hq.github.io/synapse/latest/usage/configuration/config_documentation.html#registration).

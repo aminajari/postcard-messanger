@@ -276,6 +276,7 @@ Web app:       https://${CHAT_HOST}
 Matrix API:    https://${MATRIX_HOST}
 Matrix IDs:    @username:${SERVER_NAME}
 Registration:  ${OPEN_REG}
+Admin account: sudo bash ${BASE}/scripts/create-admin.sh
 
 Before using it, point BOTH DNS hostnames to this VPS and allow inbound TCP 80/443.
 EOF_DONE
