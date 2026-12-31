@@ -13,8 +13,6 @@ A self-hosted web messenger starter built on Matrix Synapse, PostgreSQL, FluffyC
 3. Web app hostname (example: `chat.example.com`).
 4. Whether to allow public username/password registration without email or phone.
 
-There are no hard-coded `naajvaa.ir` hostnames. Runtime configuration is generated for the domain entered by the operator.
-
 ## Architecture
 
 - Synapse homeserver
