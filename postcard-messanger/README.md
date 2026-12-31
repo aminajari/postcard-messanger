@@ -59,6 +59,10 @@ Set `BRAND_NAME` and `BRAND_COLOR` in `branding/brand.env`, replace `branding/lo
 sudo bash /opt/postcard/scripts/create-admin.sh
 ```
 
+## Operations
+
+```bash
+sudo bash /opt/postcard/scripts/status.sh
 ## Registration and security
 
 Open registration without verification is optional and is disabled by default in the installer. If enabled, anyone can create an account using a username and password without email or phone. Synapse explicitly warns that unverified public registration can enable spam and abuse; use rate limits, CAPTCHA or registration tokens for public-facing deployments where appropriate. See the [Synapse registration configuration](https://element-hq.github.io/synapse/latest/usage/configuration/config_documentation.html#registration).
