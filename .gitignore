@@ -8,3 +8,5 @@ uploads/
 *.signing.key
 .DS_Store
 certs/
+offline/
+dist/

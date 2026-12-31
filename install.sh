@@ -25,13 +25,32 @@ if ! docker compose version >/dev/null 2>&1; then
     exit 1
   fi
 fi
+OFFLINE="$SCRIPT_DIR/offline"
 if ((${#missing[@]})); then
   command -v apt-get >/dev/null 2>&1 || { echo "Missing packages: ${missing[*]}. Install them and rerun." >&2; exit 1; }
-  apt-get update
-  apt-get install -y "${missing[@]}"
+  if [[ -d "$OFFLINE/debs" ]]; then
+    shopt -s nullglob
+    if [[ " ${missing[*]} " == *" docker.io "* ]]; then
+      debs=("$OFFLINE"/debs/*.deb)
+    else
+      # Leave an already installed Docker untouched.
+      debs=("$OFFLINE"/debs/{python3,libpython3,libyaml,openssl,libssl}*.deb)
+    fi
+    shopt -u nullglob
+    apt-get install -y --no-download "${debs[@]}"
+  else
+    apt-get update
+    apt-get install -y "${missing[@]}"
+  fi
 fi
 docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 plugin is required." >&2; exit 1; }
+docker info >/dev/null 2>&1 || systemctl enable --now docker || true
 docker info >/dev/null 2>&1 || { echo "Docker daemon is not running (try: systemctl enable --now docker)." >&2; exit 1; }
+
+if [[ -f "$OFFLINE/images.tar.gz" ]]; then
+  echo "Offline bundle found: loading container images..."
+  docker load -i "$OFFLINE/images.tar.gz"
+fi
 
 valid_host() {
   local h="$1"
@@ -130,6 +149,8 @@ c['disable_msisdn_registration']=True
 c['enable_3pid_lookup']=False
 c['allow_guest_access']=False
 c['federation_domain_whitelist']=[]
+# Nothing to fetch from other servers, so startup never depends on the internet.
+c['trusted_key_servers']=[]
 # Only the Matrix client API is exposed; federation is intentionally not configured.
 c['listeners']=[{
   'port':8008,
