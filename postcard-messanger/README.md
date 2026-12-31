@@ -85,6 +85,21 @@ Other notes:
 
 MIT. See [LICENSE](LICENSE).
 
+## راهنمای رفع خطای نصب
+
+**خطای `403 Forbidden` یا دانلود نشدن ایمیج‌ها**
+
+```bash
+sudo bash scripts/set-docker-mirror.sh
+sudo bash install.sh
+```
+
+این اسکریپت از `daemon.json` بکاپ می‌گیرد، mirror را تنظیم می‌کند و Docker را restart می‌کند. mirrorها سرویس شخص ثالث‌اند؛ برای استفاده از آدرس دیگر:
+
+```bash
+sudo DOCKER_MIRRORS="https://mirror.example.com" bash scripts/set-docker-mirror.sh
+```
+
 **هشدار `unable to resolve host`**
 
 ```bash
