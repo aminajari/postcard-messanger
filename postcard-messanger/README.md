@@ -63,6 +63,12 @@ sudo bash /opt/postcard/scripts/create-admin.sh
 
 ```bash
 sudo bash /opt/postcard/scripts/status.sh
+sudo bash /opt/postcard/scripts/backup.sh
+sudo bash /opt/postcard/scripts/update.sh
+```
+
+Backups are stored under `/opt/postcard/backups`. Copy them off-server and test restores. Updates pull current image tags; take a backup and review upstream release notes first. For production, pin tested image versions instead of using `latest`.
+
 ## Registration and security
 
 Open registration without verification is optional and is disabled by default in the installer. If enabled, anyone can create an account using a username and password without email or phone. Synapse explicitly warns that unverified public registration can enable spam and abuse; use rate limits, CAPTCHA or registration tokens for public-facing deployments where appropriate. See the [Synapse registration configuration](https://element-hq.github.io/synapse/latest/usage/configuration/config_documentation.html#registration).

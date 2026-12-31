@@ -278,6 +278,7 @@ Matrix IDs:    @username:${SERVER_NAME}
 Registration:  ${OPEN_REG}
 Admin account: sudo bash ${BASE}/scripts/create-admin.sh
 Status:        sudo bash ${BASE}/scripts/status.sh
+Backup:        sudo bash ${BASE}/scripts/backup.sh
 
 Before using it, point BOTH DNS hostnames to this VPS and allow inbound TCP 80/443.
 EOF_DONE
