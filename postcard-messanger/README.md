@@ -110,3 +110,26 @@ echo "127.0.1.1 $(hostname)" | sudo tee -a /etc/hosts
 
 **فونت‌ها:** همه از پوشه‌ی `fonts` روی سرور خودتان ارسال می‌شوند (مجوز OFL).
 
+## نصب آفلاین (Ubuntu 22.04 / 24.04، معماری x86_64)
+
+**۱. ساخت بسته، وقتی اینترنت دارید:** در GitHub به **Actions → Offline bundle → Run workflow** بروید، نسخه‌ی Ubuntu سرور را انتخاب کنید و artifact را دانلود کنید. یا روی یک ماشین دارای Docker:
+
+```bash
+bash scripts/make-offline-bundle.sh 24.04
+```
+
+**۲. نصب روی سرور:**
+
+```bash
+tar -xzf postcard-offline-ubuntu24.04.tar.gz
+cd postcard-messanger
+sudo bash install.sh
+```
+
+**گواهی HTTPS:** گزینه‌ی `auto` به اینترنت بین‌الملل نیاز دارد. برای قطعی طولانی، فایل‌های `certs/fullchain.pem` و `certs/privkey.pem` را قرار دهید و `files` را انتخاب کنید. گزینه‌ی `internal` گواهی خصوصی می‌سازد و هر کاربر باید ریشه‌ی آن را روی دستگاهش نصب کند:
+
+```bash
+cd /opt/postcard && sudo docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./postcard-root.crt
+```
+
+کاربران در زمان قطعی هم باید بتوانند نام `chat` و `matrix` را به IP سرور ترجمه (resolve) کنند.
