@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Postcard Messenger installer: one independent Matrix homeserver per installation.
+# Chocolate Cake installer: one independent Matrix homeserver per installation.
 [[ ${EUID} -eq 0 ]] || { echo "Run with sudo: sudo bash install.sh" >&2; exit 1; }
 
 BASE="${POSTCARD_BASE_DIR:-/opt/postcard}"
@@ -38,7 +38,7 @@ valid_host() {
   [[ ${#h} -le 253 && "$h" =~ ^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$ ]]
 }
 
-printf '\n=== Postcard Messenger setup ===\n'
+printf '\n=== Chocolate Cake setup ===\n'
 printf 'Each installation creates its own homeserver, users and database.\n\n'
 read -rp 'Your main domain / Matrix ID domain (e.g. example.com): ' SERVER_NAME
 read -rp "Matrix API hostname (e.g. matrix.${SERVER_NAME}): " MATRIX_HOST
@@ -73,7 +73,7 @@ PY
   fi
 fi
 
-mkdir -p "$BASE"/{synapse,postgres,element,backups,caddy,scripts}
+mkdir -p "$BASE"/{synapse,postgres,branding,backups,caddy,certs,fonts,scripts}
 chmod 700 "$BASE" "$BASE/backups"
 
 # Create DB credentials once and keep them stable across reruns.
@@ -128,39 +128,6 @@ c['database']={'name':'psycopg2','args':{
 }}
 p.write_text(yaml.safe_dump(c,sort_keys=False))
 
-client={
-  'brand':'Postcard',
-  'default_server_config':{'m.homeserver':{
-    'base_url':'https://'+os.environ['MATRIX_HOST'],
-    'server_name':os.environ['SERVER_NAME']
-  }},
-  'disable_custom_urls':True,
-  'disable_guests':True,
-  'default_theme':'custom-Postcard Dark',
-  'branding':{
-    'auth_header_logo_url':'https://'+os.environ['CHAT_HOST']+'/branding/logo.svg',
-    'welcome_background_url':'https://'+os.environ['CHAT_HOST']+'/branding/background.svg',
-    'logo_link_url':'https://'+os.environ['CHAT_HOST'],
-    'auth_footer_links':[]
-  },
-  'setting_defaults':{'layout':'bubble','custom_themes':[
-    {'name':'Postcard Dark','is_dark':True,
-     'colors':{'accent-color':'#8774E1','primary-color':'#8774E1','warning-color':'#E53935','sidebar-color':'#0F0F0F','roomlist-background-color':'#212121','roomlist-text-color':'#FFFFFF','roomlist-text-secondary-color':'#AAAAAA','roomlist-highlights-color':'#2C2C2C','roomlist-separator-color':'#303030','timeline-background-color':'#0F0F0F','timeline-text-color':'#FFFFFF','timeline-text-secondary-color':'#AAAAAA','timeline-highlights-color':'#2C2C2C'}},
-    {'name':'Postcard Light','is_dark':False,
-     'colors':{'accent-color':'#3390EC','primary-color':'#3390EC','warning-color':'#E53935','sidebar-color':'#F4F4F5','roomlist-background-color':'#FFFFFF','roomlist-text-color':'#000000','roomlist-text-secondary-color':'#707579','roomlist-highlights-color':'#F4F4F5','roomlist-separator-color':'#DADCE0','timeline-background-color':'#F4F4F5','timeline-text-color':'#000000','timeline-text-secondary-color':'#707579','timeline-highlights-color':'#F4F4F5'}}
-  ]},
-  'disable_3pid_login':True
-}
-element_config=base/'element/config.json'
-element_config.write_text(__import__('json').dumps(client,ensure_ascii=False,indent=2)+'\n')
-# Element runs as an unprivileged user, so it must be able to read this public file.
-element_config.chmod(0o644)
-# Phones get FluffyChat, because Element Web is not designed for mobile browsers.
-mobile={'applicationName':'Postcard','defaultHomeserver':os.environ['MATRIX_HOST'],
-  'presetHomeserver':os.environ['MATRIX_HOST'],'colorSchemeSeedInt':0xFF8774E1}
-mobile_config=base/'element/mobile-config.json'
-mobile_config.write_text(__import__('json').dumps(mobile,indent=2)+'\n')
-mobile_config.chmod(0o644)
 PY
 
 cat > "$BASE/docker-compose.yml" <<'EOF_COMPOSE'
@@ -190,28 +157,22 @@ services:
       - ./synapse:/data
     ports:
       - "127.0.0.1:8008:8008"
-  element:
-    image: vectorim/element-web:latest
-    restart: unless-stopped
-    volumes:
-      - ./element/config.json:/app/config.json:ro
-      - ./element/branding:/app/branding:ro
-  fluffychat:
+  web:
     image: ghcr.io/krille-chan/fluffychat:latest
     restart: unless-stopped
     volumes:
-      - ./element/mobile-config.json:/usr/share/nginx/html/config.json:ro
-
+      - ./web:/usr/share/nginx/html:ro
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    depends_on: [synapse, element]
+    depends_on: [synapse, web]
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./fonts:/srv/fonts:ro
       - caddy_data:/data
       - caddy_config:/config
 volumes:
@@ -227,30 +188,46 @@ ${MATRIX_HOST} {
   reverse_proxy synapse:8008
 }
 ${CHAT_HOST} {
+  ${TLS_LINE}
   encode zstd gzip
-  @mobile header_regexp User-Agent "(?i)(android|iphone|ipad|ipod)"
-  handle @mobile {
-    reverse_proxy fluffychat:80
+  # The app asks for Google Fonts paths; answer them all from local files.
+  handle_path /gfonts/* {
+    root * /srv/fonts
+    header Cache-Control "public, max-age=31536000"
+    # Send every emoji shard to one URL, so browsers download it only once.
+    @shard path_regexp notocoloremoji
+    redir @shard /gfonts/emoji.ttf
+    map {path} {font} {
+      ~emoji emoji.ttf
+      ~notosansarabic arabic.ttf
+      ~roboto roboto.ttf
+      ~notosanssymbols symbols.ttf
+      default sans.ttf
+    }
+    rewrite * /{font}
+    file_server
   }
   handle {
-    reverse_proxy element:80
+    reverse_proxy web:80
   }
 }
 EOF_CADDY
 
-# Public images served by Element; its unprivileged user must be able to read them.
-install -d -m 0755 "$BASE/element/branding"
-install -m 0644 "$SCRIPT_DIR"/branding/*.svg "$BASE/element/branding/"
+install -m 0644 "$SCRIPT_DIR"/branding/{brand.env,logo.png} "$BASE/branding/"
+printf 'MATRIX_HOST=%s\n' "$MATRIX_HOST" > "$BASE/web.env"
 install -m 0755 "$SCRIPT_DIR"/scripts/*.sh "$BASE/scripts/"
+chmod 755 "$BASE/fonts"
+install -m 0644 "$SCRIPT_DIR"/fonts/* "$BASE/fonts/"
 cd "$BASE"
 docker compose config >/dev/null
+bash scripts/apply-brand.sh
 # Recreate so that changes to mounted config files take effect on reruns.
-docker compose up -d --force-recreate
+docker compose up -d --force-recreate --remove-orphans
 touch "$BASE/.installed"
 
 cat <<EOF_DONE
 
-Postcard is starting.
+Chocolate Cake is starting.
 Web app:       https://${CHAT_HOST}
 Matrix API:    https://${MATRIX_HOST}
 Matrix IDs:    @username:${SERVER_NAME}

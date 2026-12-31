@@ -1,10 +1,10 @@
-# Postcard Messenger
+# Chocolate Cake Messenger
 
-A self-hosted web messenger starter built on Matrix Synapse, PostgreSQL, Element Web and Caddy.
+A self-hosted web messenger starter built on Matrix Synapse, PostgreSQL, FluffyChat and Caddy.
 
-**Any domain, any VPS:** each person deploys their own independent Postcard instance. the original author's server, or another installer's database.
+**Any domain, any VPS:** each person deploys their own independent Chocolate Cake instance. the original author's server, or another installer's database.
 
-> **UI status:** this release applies Postcard branding and a dark theme to the standard Element Web client. The previously approved visual mockup is a design reference, not a pixel-perfect custom frontend. A bespoke React frontend is a separate future milestone.
+> **UI:** desktop and mobile use the same FluffyChat web client, with your own name, colour and logo.
 
 ## What the installer asks for
 
@@ -19,7 +19,7 @@ There are no hard-coded `naajvaa.ir` hostnames. Runtime configuration is generat
 
 - Synapse homeserver
 - PostgreSQL database
-- Element Web, branded as Postcard
+- FluffyChat web client (AGPL-3.0), with your branding
 - Caddy reverse proxy with automatic HTTPS
 - Client API exposed through Caddy; Synapse admin API path blocked publicly
 - Federation is intentionally not enabled in this starter; each instance is a standalone community server
@@ -43,15 +43,15 @@ cd postcard-messanger
 sudo bash install.sh
 ```
 
-The installer prompts for all domain values. It writes runtime files to `/opt/postcard`, generates a Synapse signing key on first install, creates a strong PostgreSQL password, configures Element Web, writes the Caddy virtual hosts and starts the containers.
+The installer prompts for all domain values. It writes runtime files to `/opt/postcard`, generates a Synapse signing key on first install, creates a strong PostgreSQL password, builds the branded web client, writes the Caddy virtual hosts and starts the containers.
 
 ### Important domain choice
 
 The Matrix `server_name` is a permanent identity. For example, choosing `example.com` creates IDs like `@alice:example.com`, even though the web app is hosted at `chat.example.com`. Do not change it after users have registered; changing it requires a proper migration.
 
-## Customisation
+## Your brand
 
-The login logo and background are `branding/logo.svg` and `branding/background.svg`. The colors are the two `custom_themes` in `install.sh`. After editing, run `sudo bash install.sh` again.
+Set `BRAND_NAME` and `BRAND_COLOR` in `branding/brand.env`, replace `branding/logo.png` (square, 512×512), then run `sudo bash install.sh` again.
 
 ## Create an administrator
 
@@ -75,7 +75,6 @@ Open registration without verification is optional and is disabled by default in
 
 Other notes:
 
-- Element's `disable_3pid_login` is a client UI setting; Synapse controls server-side registration.
 - PostgreSQL is not published to the host. Synapse is bound to host loopback and proxied by Caddy.
 - Never publish `/opt/postcard`, `.env`, Synapse signing keys, database dumps or media backups.
 - Encrypted rooms must be created encrypted from the start. Users should securely store recovery keys and verify devices.
@@ -109,4 +108,5 @@ echo "127.0.1.1 $(hostname)" | sudo tee -a /etc/hosts
 
 **گواهی HTTPS صادر نمی‌شود:** رکورد DNS هر دو زیردامنه باید به IP سرور اشاره کند و پورت‌های 80 و 443 باز باشند. لاگ: `sudo bash /opt/postcard/scripts/status.sh`
 
-**صفحه‌ی سفید روی گوشی:** نسخه‌ی وب FluffyChat ممکن است به `gstatic.com` نیاز داشته باشد. اگر در شبکه‌ی شما در دسترس نیست، از اپ FluffyChat استفاده کنید.
+**فونت‌ها:** همه از پوشه‌ی `fonts` روی سرور خودتان ارسال می‌شوند (مجوز OFL).
+
