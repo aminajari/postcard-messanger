@@ -110,3 +110,10 @@ echo "127.0.1.1 $(hostname)" | sudo tee -a /etc/hosts
 
 **فونت‌ها:** همه از پوشه‌ی `fonts` روی سرور خودتان ارسال می‌شوند (مجوز OFL).
 
+**گواهی HTTPS:** گزینه‌ی `auto` به اینترنت بین‌الملل نیاز دارد. برای قطعی طولانی، فایل‌های `certs/fullchain.pem` و `certs/privkey.pem` را قرار دهید و `files` را انتخاب کنید. گزینه‌ی `internal` گواهی خصوصی می‌سازد و هر کاربر باید ریشه‌ی آن را روی دستگاهش نصب کند:
+
+```bash
+cd /opt/postcard && sudo docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./postcard-root.crt
+```
+
+کاربران در زمان قطعی هم باید بتوانند نام `chat` و `matrix` را به IP سرور ترجمه (resolve) کنند.

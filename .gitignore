@@ -7,3 +7,4 @@ media_store/
 uploads/
 *.signing.key
 .DS_Store
+certs/

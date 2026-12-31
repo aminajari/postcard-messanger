@@ -57,6 +57,23 @@ case "${OPEN_REG,,}" in
   *) echo 'Please answer y or n.' >&2; exit 1 ;;
 esac
 
+has_certs() { [[ -f "$1/certs/fullchain.pem" && -f "$1/certs/privkey.pem" ]]; }
+DEFAULT_TLS=$(cat "$BASE/tls.mode" 2>/dev/null || true)
+if [[ -z "$DEFAULT_TLS" ]]; then
+  if has_certs "$SCRIPT_DIR"; then DEFAULT_TLS=files; else DEFAULT_TLS=auto; fi
+fi
+printf "\nHTTPS certificate:\n  auto     = Let's Encrypt (needs international internet)\n  files    = your own certs/fullchain.pem and certs/privkey.pem\n  internal = private CA (every user must install its root certificate)\n"
+read -rp "Choose [${DEFAULT_TLS}]: " TLS_MODE
+TLS_MODE=${TLS_MODE:-$DEFAULT_TLS}
+case "$TLS_MODE" in
+  auto) TLS_LINE='' ;;
+  files)
+    has_certs "$SCRIPT_DIR" || has_certs "$BASE" || { echo "Put fullchain.pem and privkey.pem in $SCRIPT_DIR/certs/ first." >&2; exit 1; }
+    TLS_LINE='tls /certs/fullchain.pem /certs/privkey.pem' ;;
+  internal) TLS_LINE='tls internal' ;;
+  *) echo 'Choose auto, files or internal.' >&2; exit 1 ;;
+esac
+
 if [[ -e "$BASE/synapse/homeserver.yaml" ]]; then
   echo "Existing Synapse configuration found at $BASE."
   echo "This installer will preserve its server_name and signing key, but it does not migrate an existing SQLite database to PostgreSQL."
@@ -173,6 +190,7 @@ services:
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./fonts:/srv/fonts:ro
+      - ./certs:/certs:ro
       - caddy_data:/data
       - caddy_config:/config
 volumes:
@@ -182,6 +200,7 @@ EOF_COMPOSE
 
 cat > "$BASE/caddy/Caddyfile" <<EOF_CADDY
 ${MATRIX_HOST} {
+  ${TLS_LINE}
   @admin path /_synapse/admin /_synapse/admin/*
   respond @admin 404
   encode zstd gzip
@@ -218,6 +237,10 @@ printf 'MATRIX_HOST=%s\n' "$MATRIX_HOST" > "$BASE/web.env"
 install -m 0755 "$SCRIPT_DIR"/scripts/*.sh "$BASE/scripts/"
 chmod 755 "$BASE/fonts"
 install -m 0644 "$SCRIPT_DIR"/fonts/* "$BASE/fonts/"
+if [[ $TLS_MODE == files ]] && has_certs "$SCRIPT_DIR"; then
+  install -m 0600 "$SCRIPT_DIR"/certs/{fullchain,privkey}.pem "$BASE/certs/"
+fi
+printf '%s\n' "$TLS_MODE" > "$BASE/tls.mode"
 cd "$BASE"
 docker compose config >/dev/null
 bash scripts/apply-brand.sh
